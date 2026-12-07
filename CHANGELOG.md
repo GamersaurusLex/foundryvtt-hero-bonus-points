@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.2.2
+
+- Session-start summaries list every party character, including characters whose point totals were already correct.
+- Bonus die announcements include explicitly selected dice even when unchanged; selections default to No change.
+
+## 0.2.1
 
 - Rebuilt the GM award panel around four focused functions: **Session Start**,
   **Custom Add**, **Mid-Game Break**, and **Bonus Dice**.

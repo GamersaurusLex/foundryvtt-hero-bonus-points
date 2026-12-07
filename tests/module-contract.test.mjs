@@ -4,6 +4,41 @@ import test from "node:test";
 
 const root = new URL("../", import.meta.url);
 
+test("session awards list every recipient, including unchanged totals", async () => {
+  const source = await readFile(new URL("scripts/hero-bonus-points.js", root), "utf8");
+  const body = source.split("static async #sessionStart() {")[1].split("\n  static #toggleCustomAll")[0].replace(/\n  }\s*$/, "");
+  const run = new Function("pointMode", "partyMembers", "pointCap", "mythicResource", "game", "announce", "ui", `return async function() { ${body} }`);
+  for (const mode of ["hero", "mythic"]) {
+    const updates = [];
+    const actors = [
+      { id: "a", name: "Cassia", system: { resources: { heroPoints: { value: 1 }, mythicPoints: { value: 3 } } }, update: async (v) => updates.push(v) },
+      { id: "b", name: "Jade", system: { resources: { heroPoints: { value: 0 }, mythicPoints: { value: 0 } } }, update: async (v) => updates.push(v) }
+    ];
+    let message = "";
+    const action = run(() => mode, () => actors, () => 3, a => a.system.resources.mythicPoints, { actors: { get: id => actors.find(a => a.id === id) } }, async text => { message = text; }, {});
+    await action.call({ element: { querySelector: () => ({ value: "b" }) }, render() {} });
+    assert.match(message, new RegExp(`Cassia \\(${mode === "hero" ? 1 : 3}\\)`));
+    assert.match(message, new RegExp(`Jade \\(${mode === "hero" ? 2 : 3}\\)`));
+    assert.equal(updates.length, 1);
+  }
+});
+
+test("bonus dice announce explicit selections even when already held", async () => {
+  const source = await readFile(new URL("scripts/hero-bonus-points.js", root), "utf8");
+  const body = source.split("static async #applyBonusDice() {")[1].split("\n  static async #awardMidGameBreak")[0].replace(/\n  }\s*$/, "");
+  const run = new Function("game", "heldDie", "DIE_SIZES", "MODULE_ID", "announce", "ui", `return async function() { ${body} }`);
+  const updates = [];
+  const actors = [{ id: "a", name: "Cassia", die: 6, setFlag: async (...args) => updates.push(args) }, { id: "b", name: "Jade", die: 0, setFlag: async (...args) => updates.push(args) }, { id: "c", name: "Olivia", die: 8 }];
+  const rows = [["a", "6"], ["b", "8"], ["c", ""]].map(([id, value]) => ({ dataset: { actorId: id }, querySelector: () => ({ value }) }));
+  let message = "";
+  const action = run({ actors: { get: id => actors.find(a => a.id === id) } }, a => a?.die, [4, 6, 8, 10, 12], "module", async text => { message = text; }, {});
+  await action.call({ element: { querySelectorAll: () => rows }, render() {} });
+  assert.match(message, /Cassia \(d6\)/);
+  assert.match(message, /Jade \(d8\)/);
+  assert.doesNotMatch(message, /Olivia/);
+  assert.equal(updates.length, 1);
+});
+
 test("manifest targets Foundry V14 and both supported systems", async () => {
   const manifest = JSON.parse(await readFile(new URL("module.json", root), "utf8"));
   assert.equal(manifest.id, "hero-bonus-points");

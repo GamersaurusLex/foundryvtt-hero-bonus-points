@@ -650,9 +650,9 @@ class AwardPanel extends HandlebarsApplicationMixin(ApplicationV2) {
         img: actor.img,
         bonusDie: heldDie(actor),
         dieOptions: [
-          { value: "", label: "No change", selected: !heldDie(actor) },
+          { value: "", label: "No change", selected: true },
           { value: "clear", label: "Clear", selected: false },
-          ...DIE_SIZES.map((value) => ({ value, label: `d${value}`, selected: value === heldDie(actor) }))
+          ...DIE_SIZES.map((value) => ({ value, label: `d${value}`, selected: false }))
         ],
         hero: { value: clamp(Number(hero.value) || 0, 0, 3) },
         mythic: { enabled: !!mythic, value: mythic?.value ?? 0, max: Math.min(3, mythic?.max ?? 3) },
@@ -700,20 +700,19 @@ class AwardPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     const mvpId = this.element.querySelector("[name=mvpActorId]")?.value ?? "";
     const actors = partyMembers();
     if (!actors.length) return ui.notifications.warn("No party characters were found.");
-    const changed = [];
+    const recipients = [];
     for (const actor of actors) {
       const value = mode === "mythic" ? pointCap(actor, mode) : actor.id === mvpId ? 2 : 1;
       const path = mode === "mythic" ? "system.resources.mythicPoints.value" : "system.resources.heroPoints.value";
       const current = mode === "mythic"
         ? Number(mythicResource(actor)?.value) || 0
         : Number(actor.system.resources?.heroPoints?.value) || 0;
-      if (current === value) continue;
-      await actor.update({ [path]: value });
-      changed.push(`${actor.name} (${value})`);
+      if (current !== value) await actor.update({ [path]: value });
+      recipients.push(`${actor.name} (${value})`);
     }
     const label = mode === "mythic" ? "Mythic Points" : "Hero Points";
     const mvp = mode === "hero" && mvpId ? game.actors.get(mvpId)?.name : null;
-    await announce(`<p><strong>Session start ${label}:</strong> ${mode === "mythic" ? `all party characters set to 3${changed.length ? ` — ${changed.join(", ")}` : ""}` : `${mvp ? `${mvp} receives 2 as MVP; ` : ""}all other party characters set to 1${changed.length ? ` — ${changed.join(", ")}` : ""}`}.`);
+    await announce(`<p><strong>Session start ${label}:</strong> ${mode === "mythic" ? `all party characters set to 3` : `${mvp ? `${mvp} receives 2 as MVP; ` : ""}all other party characters set to 1`} — ${recipients.join(", ")}.`);
     this.render({ force: true });
   }
 
@@ -748,18 +747,23 @@ class AwardPanel extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   static async #applyBonusDice() {
-    const changed = [];
+    const awarded = [];
     for (const row of this.element.querySelectorAll(".bonus-die-row")) {
       const actor = game.actors.get(row.dataset.actorId);
       const bonusDie = row.querySelector(".bonus-die")?.value ?? "";
       const currentDie = heldDie(actor);
-      if (!actor || !bonusDie || (bonusDie === "clear" && !currentDie) || (DIE_SIZES.includes(Number(bonusDie)) && currentDie === Number(bonusDie))) continue;
-      if (bonusDie === "clear") await actor.unsetFlag(MODULE_ID, "bonusDie");
-      else if (DIE_SIZES.includes(Number(bonusDie))) await actor.setFlag(MODULE_ID, "bonusDie", Number(bonusDie));
-      changed.push(bonusDie === "clear" ? `${actor.name} (cleared)` : `${actor.name} (d${bonusDie})`);
+      if (!actor || !bonusDie) continue;
+      if (bonusDie === "clear") {
+        if (!currentDie) continue;
+        await actor.unsetFlag(MODULE_ID, "bonusDie");
+      } else {
+        if (!DIE_SIZES.includes(Number(bonusDie))) continue;
+        if (currentDie !== Number(bonusDie)) await actor.setFlag(MODULE_ID, "bonusDie", Number(bonusDie));
+      }
+      awarded.push(bonusDie === "clear" ? `${actor.name} (cleared)` : `${actor.name} (d${bonusDie})`);
     }
-    if (!changed.length) return ui.notifications.info("No bonus dice changed.");
-    await announce(`<p><strong>Bonus dice:</strong> ${changed.join(", ")}.</p>`);
+    if (!awarded.length) return ui.notifications.info("No bonus dice selected.");
+    await announce(`<p><strong>Bonus dice:</strong> ${awarded.join(", ")}.</p>`);
     this.render({ force: true });
   }
 
