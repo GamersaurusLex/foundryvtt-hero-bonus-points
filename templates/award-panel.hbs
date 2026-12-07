@@ -58,7 +58,7 @@
 
   {{#if isBonus}}
     <section class="award-function award-bonus-dice">
-      <p class="award-hint">Choose only the characters receiving a new die. <strong>Clear</strong> removes an unspent die.</p>
+      <p class="award-hint">Choose the characters receiving a bonus die. Committing clears any existing die from characters left on <strong>None</strong>.</p>
       <div class="bonus-die-list">
         {{#each actors}}
           <label class="bonus-die-row" data-actor-id="{{id}}"><span class="actor-name"><img src="{{img}}" alt="">{{name}}{{#if bonusDie}} (current: d{{bonusDie}}){{/if}}</span>

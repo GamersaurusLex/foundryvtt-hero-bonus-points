@@ -650,8 +650,7 @@ class AwardPanel extends HandlebarsApplicationMixin(ApplicationV2) {
         img: actor.img,
         bonusDie: heldDie(actor),
         dieOptions: [
-          { value: "", label: "No change", selected: true },
-          { value: "clear", label: "Clear", selected: false },
+          { value: "clear", label: "None — clear existing die", selected: true },
           ...DIE_SIZES.map((value) => ({ value, label: `d${value}`, selected: false }))
         ],
         hero: { value: clamp(Number(hero.value) || 0, 0, 3) },

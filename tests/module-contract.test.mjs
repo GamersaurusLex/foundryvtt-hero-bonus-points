@@ -28,15 +28,16 @@ test("bonus dice announce explicit selections even when already held", async () 
   const body = source.split("static async #applyBonusDice() {")[1].split("\n  static async #awardMidGameBreak")[0].replace(/\n  }\s*$/, "");
   const run = new Function("game", "heldDie", "DIE_SIZES", "MODULE_ID", "announce", "ui", `return async function() { ${body} }`);
   const updates = [];
-  const actors = [{ id: "a", name: "Cassia", die: 6, setFlag: async (...args) => updates.push(args) }, { id: "b", name: "Jade", die: 0, setFlag: async (...args) => updates.push(args) }, { id: "c", name: "Olivia", die: 8 }];
-  const rows = [["a", "6"], ["b", "8"], ["c", ""]].map(([id, value]) => ({ dataset: { actorId: id }, querySelector: () => ({ value }) }));
+  const actors = [{ id: "a", name: "Cassia", die: 6, setFlag: async (...args) => updates.push(args) }, { id: "b", name: "Jade", die: 0, setFlag: async (...args) => updates.push(args) }, { id: "c", name: "Olivia", die: 8, unsetFlag: async (...args) => updates.push(args) }, { id: "d", name: "Dorrik", die: 0 }];
+  const rows = [["a", "6"], ["b", "8"], ["c", "clear"], ["d", "clear"]].map(([id, value]) => ({ dataset: { actorId: id }, querySelector: () => ({ value }) }));
   let message = "";
   const action = run({ actors: { get: id => actors.find(a => a.id === id) } }, a => a?.die, [4, 6, 8, 10, 12], "module", async text => { message = text; }, {});
   await action.call({ element: { querySelectorAll: () => rows }, render() {} });
   assert.match(message, /Cassia \(d6\)/);
   assert.match(message, /Jade \(d8\)/);
-  assert.doesNotMatch(message, /Olivia/);
-  assert.equal(updates.length, 1);
+  assert.match(message, /Olivia \(cleared\)/);
+  assert.doesNotMatch(message, /Dorrik/);
+  assert.equal(updates.length, 2);
 });
 
 test("manifest targets Foundry V14 and both supported systems", async () => {

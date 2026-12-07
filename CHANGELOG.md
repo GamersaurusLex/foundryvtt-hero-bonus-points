@@ -1,9 +1,9 @@
 # Changelog
 
-## 0.2.2
+## 0.2.3
 
 - Session-start summaries list every party character, including characters whose point totals were already correct.
-- Bonus die announcements include explicitly selected dice even when unchanged; selections default to No change.
+- Bonus die announcements include explicitly selected dice even when unchanged. Committing clears existing dice from characters left on None.
 
 ## 0.2.1
 
